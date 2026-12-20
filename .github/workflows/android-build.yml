@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build EduSphere Debug APK
+    name: Build School Management Debug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -55,7 +55,7 @@ jobs:
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -s debug.keystore.base64 ]; then
-              tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+              tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             else
               keytool -genkeypair -v \
                 -keystore debug.keystore \
@@ -74,18 +74,35 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n' | base64 -d > app/google-services.json
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d ' \t\r\n' | base64 -d > app/google-services.json
+            echo "Wrote app/google-services.json from GitHub Secret."
+          elif [ -f app/google-services.json ]; then
+            echo "Using existing app/google-services.json in repository."
+          else
+            echo "::error::app/google-services.json is missing! Add GOOGLE_SERVICES_JSON_BASE64 secret or commit app/google-services.json."
+            exit 1
           fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set +e
+          ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --warning-mode=summary 2>&1 | tee build_output.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== FAILURE SUMMARY ==="
+            grep -n -C 5 -E "FAILURE:|What went wrong:|Caused by:|^e: " build_output.log | tail -n 50 || tail -n 50 build_output.log
+            SUMMARY="$(grep -m 3 -A 1 -E "What went wrong:|Caused by:|^e: " build_output.log | tr '\r\n' '  ' | sed 's/%/%25/g' | cut -c1-350)"
+            echo "::error::${SUMMARY:-Gradle build failed — see FAILURE SUMMARY above}"
+            exit "$EXIT_CODE"
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: edusphere-debug-apk
+          name: school-management-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
