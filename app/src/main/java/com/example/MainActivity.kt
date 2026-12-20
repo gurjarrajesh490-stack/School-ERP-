@@ -89,6 +89,8 @@ private fun EduSphereRootApp(
 ) {
     val snapshot by vm.uiData.collectAsStateWithLifecycle()
     val cloudSyncState by vm.cloudSyncState.collectAsStateWithLifecycle()
+    val gpsState by vm.gpsState.collectAsStateWithLifecycle()
+    val liveTrackingRouteId by vm.liveTrackingRouteId.collectAsStateWithLifecycle()
     val activeRole by vm.activeRole.collectAsStateWithLifecycle()
     val activeModule by vm.activeModule.collectAsStateWithLifecycle()
     val sidebarCollapsed by vm.sidebarCollapsed.collectAsStateWithLifecycle()
@@ -189,6 +191,11 @@ private fun EduSphereRootApp(
                                 )
                                 EcosystemRole.DRIVER_GPS -> DriverGpsScreen(
                                     routes = snapshot.routes,
+                                    gpsState = gpsState,
+                                    liveTrackingRouteId = liveTrackingRouteId,
+                                    onStartLiveGps = vm::startLiveDeviceGps,
+                                    onStopLiveGps = vm::stopLiveDeviceGps,
+                                    onGpsPermissionDenied = vm::onGpsPermissionDenied,
                                     onAdvanceGps = vm::advanceRouteGps,
                                     onTriggerAlert = vm::triggerSafetyAlert
                                 )

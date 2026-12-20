@@ -33,8 +33,8 @@ fun ReportsScreen(
     var previewTitle by remember { mutableStateOf<String?>(null) }
 
     val templates = listOf(
-        Triple("CBSE Term 1 Report Card", "Auto-calculated A1–E grades, CGPA & co-scholastic remarks", "PDF / Print"),
-        Triple("Transfer Certificate (TC)", "CBSE affiliation format with serial no & conduct rating", "Official"),
+        Triple("Term 1 Report Card", "CBSE, NCERT & other boards • A1–E grades, CGPA & remarks", "PDF / Print"),
+        Triple("Transfer Certificate (TC)", "CBSE / NCERT / State board format with serial no", "Official"),
         Triple("Bonafide Student Certificate", "Instant digital seal for scholarship & passport needs", "PDF"),
         Triple("Fee Collection Register (₹)", "INR Indian numbering ledger • UPI/Card/Bank breakup", "CSV / Excel"),
         Triple("Biometric Attendance Audit", "X-Face / AIMS / manual override compliance export", "XLSX"),
@@ -50,7 +50,7 @@ fun ReportsScreen(
     ) {
         item {
             Text("Certificates & Reports", style = MaterialTheme.typography.headlineSmall)
-            Text("CBSE templates & custom institutional exports", style = MaterialTheme.typography.bodySmall, color = EduTheme.colors.mutedText)
+            Text("CBSE, NCERT & other board templates & exports", style = MaterialTheme.typography.bodySmall, color = EduTheme.colors.mutedText)
         }
         items(templates) { (title, desc, format) ->
             ErpCard {

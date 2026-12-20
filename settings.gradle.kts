@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "EduSphere ERP"
+rootProject.name = "School Management"
 
 include(":app")

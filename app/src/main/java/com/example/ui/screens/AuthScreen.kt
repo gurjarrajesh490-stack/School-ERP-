@@ -207,21 +207,21 @@ fun AuthScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.School,
-                        contentDescription = "EduSphere ERP",
+                        contentDescription = "School Management",
                         tint = PureWhite,
                         modifier = Modifier.size(38.dp)
                     )
                 }
 
-                StatusBadge("CLOUD SYNC • SCHOOL-ERP-28909", EduTheme.colors.tealBg, EduTheme.colors.tealFg)
+                StatusBadge("REAL TIME BACKUP", EduTheme.colors.tealBg, EduTheme.colors.tealFg)
 
                 Text(
-                    text = "EduSphere Multi-School ERP",
+                    text = "School Management",
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Sign in with Google to save and sync your schools, students, attendance, ₹ fee ledger, payroll, and fleet data directly to Firebase Firestore.",
+                    text = "Sign in with Google to save and sync your schools, students, attendance, ₹ fee ledger, payroll, and live GPS with real time backup.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = EduTheme.colors.mutedText,
                     textAlign = TextAlign.Center
@@ -236,8 +236,8 @@ fun AuthScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FeatureRow("Multi-School SaaS & 14 ERP Modules")
-                    FeatureRow("Real-time Firestore Backup (school-erp-28909)")
-                    FeatureRow("INR ₹ Ledger, CBSE Reports & Live GPS")
+                    FeatureRow("Real time backup (Cloud Sync)")
+                    FeatureRow("CBSE, NCERT & Other Boards • INR ₹ & Live GPS")
                 }
 
                 errorMessage?.let { err ->

@@ -247,7 +247,18 @@ class FirestoreErpSync(context: Context) {
             }
             routes.forEach { r ->
                 upsertRecord("routes", "route_${r.id}", "route", "${r.routeCode} • ${r.routeName}", "${r.busNo} • ${r.driverName}", r.safetyAlert, null,
-                    mapOf("busNo" to r.busNo, "driverName" to r.driverName, "etaMinutes" to r.etaMinutes, "speedKmh" to r.speedKmh, "studentsCount" to r.studentsCount)
+                    mapOf(
+                        "busNo" to r.busNo,
+                        "driverName" to r.driverName,
+                        "etaMinutes" to r.etaMinutes,
+                        "speedKmh" to r.speedKmh,
+                        "studentsCount" to r.studentsCount,
+                        "latitude" to r.latitude,
+                        "longitude" to r.longitude,
+                        "accuracyMeters" to r.accuracyMeters?.toDouble(),
+                        "lastLocationTime" to r.lastLocationTime,
+                        "isLiveDeviceGps" to r.isLiveDeviceGps
+                    )
                 ).getOrThrow()
                 count++
             }
@@ -288,4 +299,27 @@ class FirestoreErpSync(context: Context) {
             Result.failure(e)
         }
     }
+
+    suspend fun syncRoute(route: TransportRouteEntity): Result<Unit> =
+        upsertRecord(
+            collection = "routes",
+            recordId = "route_${route.id}",
+            recordType = "route",
+            title = "${route.routeCode} • ${route.routeName}",
+            subtitle = "${route.busNo} • ${route.driverName}",
+            status = route.safetyAlert,
+            amountInr = null,
+            dataMap = mapOf(
+                "busNo" to route.busNo,
+                "driverName" to route.driverName,
+                "etaMinutes" to route.etaMinutes,
+                "speedKmh" to route.speedKmh,
+                "studentsCount" to route.studentsCount,
+                "latitude" to route.latitude,
+                "longitude" to route.longitude,
+                "accuracyMeters" to route.accuracyMeters?.toDouble(),
+                "lastLocationTime" to route.lastLocationTime,
+                "isLiveDeviceGps" to route.isLiveDeviceGps
+            )
+        )
 }

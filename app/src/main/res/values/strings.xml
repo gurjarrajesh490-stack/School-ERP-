@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">EduSphere ERP</string>
-    <string name="brand_subtitle">Multi-School SaaS ERP</string>
-    <string name="ai_assistant_title">EduSphere AI Assistant</string>
+    <string name="app_name">School Management</string>
+    <string name="brand_subtitle">CBSE, NCERT &amp; Other Boards</string>
+    <string name="ai_assistant_title">School AI Assistant</string>
     <string name="cd_open_menu">Open navigation sidebar</string>
     <string name="cd_close_menu">Close navigation sidebar</string>
     <string name="cd_open_ai">Open AI Assistant</string>
@@ -11,4 +11,9 @@
     <string name="cd_search">Search</string>
     <string name="cd_add">Add</string>
     <string name="cd_back">Back</string>
+    <string name="cd_live_gps">Start or stop live device GPS</string>
+    <string name="cd_open_maps">Open location in Maps</string>
+    <string name="cd_location_settings">Open device location settings</string>
+    <string name="gps_permission_denied">Location permission denied. Allow location access to share live GPS.</string>
+    <string name="gps_disabled_message">Device GPS is turned off. Turn on Location to stream live coordinates.</string>
 </resources>

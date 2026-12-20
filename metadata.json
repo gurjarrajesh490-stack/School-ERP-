@@ -1,6 +1,6 @@
 {
-  "name": "EduSphere ERP",
-  "description": "Multi-School ERP platform with Indian localization, 6 connected role views, local data persistence, and AI Assistant.",
+  "name": "School Management",
+  "description": "Multi-school management app with real time backup, CBSE, NCERT and other boards support, INR ₹ fee ledger, live GPS, and AI Assistant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

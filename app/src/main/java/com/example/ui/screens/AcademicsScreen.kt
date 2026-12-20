@@ -48,7 +48,7 @@ fun AcademicsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("CBSE Grading Ledger", style = MaterialTheme.typography.titleMedium)
+                    Text("CBSE, NCERT & Other Boards", style = MaterialTheme.typography.titleMedium)
                     Button(onClick = { showAddDialog = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.Add, contentDescription = "Add Marks", modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))

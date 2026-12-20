@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.ai.AiAssistantManager
 import com.example.ai.AiChatMessage
 import com.example.ai.AiUiState
+import com.example.core.DeviceLocationTracker
+import com.example.core.GpsTrackingState
 import com.example.core.calculateCbseGrade
 import com.example.core.currentTimeLabel
 import com.example.core.formatInr
@@ -62,9 +64,16 @@ data class ErpUiSnapshot(
 class ErpViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ErpRepository(EduSphereDatabase.getInstance(application).erpDao())
     private val cloudSync = FirestoreErpSync(application)
+    private val locationTracker = DeviceLocationTracker(application)
     private val aiManager = AiAssistantManager()
 
     val cloudSyncState: StateFlow<CloudSyncState> = cloudSync.syncState
+    val gpsState: StateFlow<GpsTrackingState> = locationTracker.state
+
+    private val _liveTrackingRouteId = MutableStateFlow<Int?>(null)
+    val liveTrackingRouteId: StateFlow<Int?> = _liveTrackingRouteId.asStateFlow()
+
+    private var lastGpsCloudSyncMs: Long = 0L
 
     private val _activeRole = MutableStateFlow(EcosystemRole.SCHOOL_PORTAL)
     val activeRole: StateFlow<EcosystemRole> = _activeRole.asStateFlow()
@@ -360,16 +369,74 @@ class ErpViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---- Transport / Driver GPS ----
+    fun startLiveDeviceGps(route: TransportRouteEntity) {
+        _liveTrackingRouteId.value = route.id
+        lastGpsCloudSyncMs = 0L
+        val started = locationTracker.start { fix ->
+            viewModelScope.launch {
+                val currentRoute = uiData.value.routes.find { it.id == route.id } ?: route
+                val speedAlert = when {
+                    fix.speedKmh > 55 -> "Speed Alert: ${fix.speedKmh} km/h (Live GPS)"
+                    else -> "Live Device GPS • ±${fix.accuracyMeters.toInt()}m"
+                }
+                val updated = currentRoute.copy(
+                    speedKmh = fix.speedKmh,
+                    latitude = fix.latitude,
+                    longitude = fix.longitude,
+                    accuracyMeters = fix.accuracyMeters,
+                    lastLocationTime = fix.updatedAt,
+                    isLiveDeviceGps = true,
+                    safetyAlert = speedAlert
+                )
+                repository.updateRoute(updated)
+
+                val now = System.currentTimeMillis()
+                if (now - lastGpsCloudSyncMs >= 10_000L) {
+                    lastGpsCloudSyncMs = now
+                    cloudSync.syncRoute(updated)
+                }
+            }
+        }
+        if (started) {
+            showToast("Live GPS started for ${route.busNo}")
+        } else {
+            _liveTrackingRouteId.value = null
+            when (locationTracker.state.value) {
+                is GpsTrackingState.LocationDisabled ->
+                    showToast("Phone GPS is off. Turn on Location to stream live coordinates.")
+                is GpsTrackingState.PermissionDenied ->
+                    showToast("Allow location permission to share live bus GPS.")
+                else -> Unit
+            }
+        }
+    }
+
+    fun stopLiveDeviceGps() {
+        locationTracker.stop()
+        _liveTrackingRouteId.value = null
+        showToast("Live GPS stopped")
+    }
+
+    fun onGpsPermissionDenied() {
+        locationTracker.markPermissionDenied()
+        _liveTrackingRouteId.value = null
+        showToast("Location permission denied")
+    }
+
     fun advanceRouteGps(route: TransportRouteEntity) = viewModelScope.launch {
+        if (_liveTrackingRouteId.value == route.id) {
+            locationTracker.stop()
+            _liveTrackingRouteId.value = null
+        }
         val stops = route.stopsCsv.split(",")
         val nextProgress = if (route.gpsProgress >= 0.96f) 0.1f else (route.gpsProgress + 0.12f).coerceAtMost(1.0f)
         val stopIdx = ((nextProgress * (stops.size - 1)).toInt()).coerceIn(0, stops.lastIndex)
         val newEta = ((1f - nextProgress) * 18f).toInt().coerceAtLeast(1)
         val newSpeed = if (nextProgress >= 0.95f) 0 else (24..42).random()
         val alert = when {
-            nextProgress >= 0.95f -> "Arrived at Campus Gate"
-            newSpeed > 38 -> "Speed Alert: ${newSpeed} km/h monitored"
-            else -> "Normal • GPS Live Telemetry"
+            nextProgress >= 0.95f -> "Arrived at Campus Gate (Simulator)"
+            newSpeed > 38 -> "Speed Alert: ${newSpeed} km/h (Simulator)"
+            else -> "Simulator • Route Preview"
         }
         repository.updateRoute(
             route.copy(
@@ -377,14 +444,27 @@ class ErpViewModel(application: Application) : AndroidViewModel(application) {
                 currentStopIdx = stopIdx,
                 etaMinutes = newEta,
                 speedKmh = newSpeed,
+                isLiveDeviceGps = false,
                 safetyAlert = alert
             )
         )
     }
 
     fun triggerSafetyAlert(route: TransportRouteEntity, alertText: String) = viewModelScope.launch {
-        repository.updateRoute(route.copy(safetyAlert = alertText), "Safety alert raised")
-        showToast("Alert broadcast: $alertText")
+        val coordSuffix = if (route.latitude != null && route.longitude != null) {
+            " @ %.5f, %.5f".format(route.latitude, route.longitude)
+        } else {
+            ""
+        }
+        val updated = route.copy(safetyAlert = alertText + coordSuffix)
+        repository.updateRoute(updated, "Safety alert raised")
+        cloudSync.syncRoute(updated)
+        showToast("Alert broadcast: ${updated.safetyAlert}")
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        locationTracker.stop()
     }
 
     // ---- Hostel ----
@@ -542,7 +622,10 @@ class ErpViewModel(application: Application) : AndroidViewModel(application) {
         val lowStock = snap.inventory.filter { it.quantity <= it.minStock }
             .joinToString("; ") { "${it.name}: ${it.quantity}/${it.minStock}" }
         val routeAlerts = snap.routes.joinToString("; ") {
-            "${it.routeCode} (${it.busNo}): ETA ${it.etaMinutes}m, ${it.speedKmh} km/h, ${it.safetyAlert}"
+            val coords = if (it.latitude != null && it.longitude != null) {
+                " [GPS %.5f,%.5f]".format(it.latitude, it.longitude)
+            } else ""
+            "${it.routeCode} (${it.busNo}): ETA ${it.etaMinutes}m, ${it.speedKmh} km/h$coords, ${it.safetyAlert}"
         }
         return """
             Active School: ${snap.activeSchool?.name ?: "EduSphere Campus"} (${snap.settings.academicYear})

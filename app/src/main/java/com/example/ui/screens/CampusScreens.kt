@@ -70,10 +70,27 @@ fun TransportScreen(
                         Text("${route.routeCode}  •  ${route.routeName}", style = MaterialTheme.typography.titleMedium)
                         Text("${route.busNo} • Driver: ${route.driverName} (${route.driverPhone})", style = MaterialTheme.typography.bodySmall, color = EduTheme.colors.mutedText)
                     }
-                    StatusBadge("ETA ${route.etaMinutes} min", EduTheme.colors.tealBg, EduTheme.colors.tealFg)
+                    StatusBadge(
+                        text = if (route.isLiveDeviceGps) "LIVE GPS" else "ETA ${route.etaMinutes} min",
+                        bg = if (route.isLiveDeviceGps) EduTheme.colors.successBg else EduTheme.colors.tealBg,
+                        fg = if (route.isLiveDeviceGps) EduTheme.colors.successFg else EduTheme.colors.tealFg
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 LiveRouteMapCanvas(progress = route.gpsProgress, modifier = Modifier.fillMaxWidth().height(110.dp))
+                if (route.latitude != null && route.longitude != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Lat %.5f, Lng %.5f • ±%dm • %s".format(
+                            route.latitude,
+                            route.longitude,
+                            route.accuracyMeters?.toInt() ?: 0,
+                            route.lastLocationTime.ifBlank { "just now" }
+                        ),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                        color = EduTheme.colors.successFg
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

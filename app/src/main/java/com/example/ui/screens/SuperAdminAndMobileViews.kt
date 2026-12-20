@@ -1,9 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -156,6 +158,19 @@ fun SuperAdminScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("City") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = board, onValueChange = { board = it }, label = { Text("Board") }, singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("CBSE", "NCERT", "ICSE", "State Board", "Other").forEach { b ->
+                            FilterChip(
+                                selected = board.equals(b, ignoreCase = true),
+                                onClick = { board = b },
+                                label = { Text(b) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
                     }
                     OutlinedTextField(value = students, onValueChange = { students = it.filter(Char::isDigit) }, label = { Text("Student Capacity") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -163,6 +163,11 @@ data class TransportRouteEntity(
     val gpsProgress: Float,
     val safetyAlert: String,
     val studentsCount: Int,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val accuracyMeters: Float? = null,
+    val lastLocationTime: String = "",
+    val isLiveDeviceGps: Boolean = false,
 )
 
 @Entity(tableName = "hostel_rooms")

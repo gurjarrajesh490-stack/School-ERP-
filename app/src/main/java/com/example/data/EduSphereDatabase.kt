@@ -5,6 +5,9 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
 @Database(
     entities = [
         SchoolTenantEntity::class,
@@ -24,7 +27,7 @@ import androidx.room.RoomDatabase
         ActivityEventEntity::class,
         ErpSettingsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class EduSphereDatabase : RoomDatabase() {
@@ -34,13 +37,24 @@ abstract class EduSphereDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: EduSphereDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transport_routes ADD COLUMN latitude REAL")
+                db.execSQL("ALTER TABLE transport_routes ADD COLUMN longitude REAL")
+                db.execSQL("ALTER TABLE transport_routes ADD COLUMN accuracyMeters REAL")
+                db.execSQL("ALTER TABLE transport_routes ADD COLUMN lastLocationTime TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE transport_routes ADD COLUMN isLiveDeviceGps INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): EduSphereDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     EduSphereDatabase::class.java,
                     "edusphere_erp.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2)
+                    .build().also { INSTANCE = it }
             }
     }
 }

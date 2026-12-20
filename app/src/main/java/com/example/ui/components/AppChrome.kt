@@ -265,13 +265,13 @@ fun SidebarDrawerContent(
                         .background(Brush.linearGradient(listOf(Indigo500, Teal400))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.School, contentDescription = "EduSphere", tint = PureWhite, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.School, contentDescription = "School Management", tint = PureWhite, modifier = Modifier.size(20.dp))
                 }
                 if (!collapsed) {
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "EduSphere",
+                            text = "School Mgmt",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = PureWhite
                         )

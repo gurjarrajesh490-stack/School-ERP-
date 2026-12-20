@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,9 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.core.DeviceLocationTracker
+import com.example.core.GpsTrackingState
 import com.example.data.BiometricLogEntity
 import com.example.data.TransportRouteEntity
 import com.example.ui.components.ErpCard
@@ -29,13 +41,34 @@ import kotlinx.coroutines.delay
 @Composable
 fun DriverGpsScreen(
     routes: List<TransportRouteEntity>,
+    gpsState: GpsTrackingState,
+    liveTrackingRouteId: Int?,
+    onStartLiveGps: (TransportRouteEntity) -> Unit,
+    onStopLiveGps: () -> Unit,
+    onGpsPermissionDenied: () -> Unit,
     onAdvanceGps: (TransportRouteEntity) -> Unit,
     onTriggerAlert: (TransportRouteEntity, String) -> Unit,
 ) {
+    val context = LocalContext.current
     var selectedRouteId by remember(routes) { mutableStateOf(routes.firstOrNull()?.id ?: 0) }
     var autoSimulate by remember { mutableStateOf(false) }
 
     val route = routes.find { it.id == selectedRouteId } ?: routes.firstOrNull()
+    val isTrackingSelected = route != null && liveTrackingRouteId == route.id &&
+        (gpsState is GpsTrackingState.Acquiring || gpsState is GpsTrackingState.Tracking)
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            autoSimulate = false
+            route?.let { onStartLiveGps(it) }
+        } else {
+            onGpsPermissionDenied()
+        }
+    }
 
     LaunchedEffect(autoSimulate, route?.id) {
         while (autoSimulate && route != null) {
@@ -54,7 +87,21 @@ fun DriverGpsScreen(
     ) {
         item {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                StatusBadge("LIVE GPS TELEMETRY • TRIP SIMULATOR", EduTheme.colors.purpleBg, EduTheme.colors.purpleFg)
+                val (badgeLabel, badgeBg, badgeFg) = when {
+                    gpsState is GpsTrackingState.Tracking && liveTrackingRouteId == route?.id ->
+                        Triple("LIVE DEVICE GPS • SYNCING", EduTheme.colors.successBg, EduTheme.colors.successFg)
+                    gpsState is GpsTrackingState.Acquiring && liveTrackingRouteId == route?.id ->
+                        Triple("ACQUIRING GPS FIX…", EduTheme.colors.warningBg, EduTheme.colors.warningFg)
+                    gpsState is GpsTrackingState.LocationDisabled ->
+                        Triple("PHONE GPS IS OFF", EduTheme.colors.dangerBg, EduTheme.colors.dangerFg)
+                    gpsState is GpsTrackingState.PermissionDenied ->
+                        Triple("LOCATION PERMISSION NEEDED", EduTheme.colors.warningBg, EduTheme.colors.warningFg)
+                    autoSimulate ->
+                        Triple("TRIP SIMULATOR ACTIVE", EduTheme.colors.purpleBg, EduTheme.colors.purpleFg)
+                    else ->
+                        Triple("READY • LIVE GPS OR SIMULATOR", EduTheme.colors.purpleBg, EduTheme.colors.purpleFg)
+                }
+                StatusBadge(badgeLabel, badgeBg, badgeFg)
                 Spacer(Modifier.height(4.dp))
                 Text("Driver App Live GPS", style = MaterialTheme.typography.headlineSmall)
             }
@@ -92,14 +139,152 @@ fun DriverGpsScreen(
                                 Text(r.driverName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = PureWhite)
                                 Text("${r.busNo} • ${r.studentsCount} Students Onboard", style = MaterialTheme.typography.bodySmall, color = Indigo100)
                             }
-                            StatusBadge("ETA ${r.etaMinutes}m", Teal400.copy(alpha = 0.25f), Teal400)
+                            StatusBadge(
+                                text = if (isTrackingSelected) "LIVE GPS" else "ETA ${r.etaMinutes}m",
+                                bg = Teal400.copy(alpha = 0.25f),
+                                fg = Teal400
+                            )
                         }
                     }
                     Spacer(Modifier.height(10.dp))
 
+                    // Primary Real Device GPS control
+                    Button(
+                        onClick = {
+                            if (isTrackingSelected) {
+                                onStopLiveGps()
+                            } else {
+                                autoSimulate = false
+                                if (DeviceLocationTracker.hasForegroundLocationPermission(context)) {
+                                    onStartLiveGps(r)
+                                } else {
+                                    permissionLauncher.launch(DeviceLocationTracker.REQUIRED_PERMISSIONS)
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("driver_live_gps_btn"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isTrackingSelected) Rose500 else Teal600,
+                            contentColor = PureWhite
+                        )
+                    ) {
+                        Icon(
+                            if (isTrackingSelected) Icons.Rounded.GpsOff else Icons.Rounded.MyLocation,
+                            contentDescription = stringResource(R.string.cd_live_gps),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (isTrackingSelected) "Stop Live Phone GPS" else "Use My Live Phone GPS")
+                    }
+
+                    if (gpsState is GpsTrackingState.PermissionDenied) {
+                        Spacer(Modifier.height(8.dp))
+                        ErpCard(contentPadding = 10.dp) {
+                            Text(
+                                stringResource(R.string.gps_permission_denied),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = EduTheme.colors.dangerFg
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null)
+                                    )
+                                    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {}
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_app_settings_btn")
+                            ) {
+                                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_location_settings), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open App Settings")
+                            }
+                        }
+                    } else if (gpsState is GpsTrackingState.LocationDisabled) {
+                        Spacer(Modifier.height(8.dp))
+                        ErpCard(contentPadding = 10.dp) {
+                            Text(
+                                stringResource(R.string.gps_disabled_message),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = EduTheme.colors.dangerFg
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                                    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {}
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_location_settings_btn")
+                            ) {
+                                Icon(Icons.Rounded.LocationOn, contentDescription = stringResource(R.string.cd_location_settings), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Turn On Phone GPS")
+                            }
+                        }
+                    } else if (gpsState is GpsTrackingState.Error) {
+                        Spacer(Modifier.height(8.dp))
+                        StatusBadge(
+                            text = gpsState.message,
+                            bg = EduTheme.colors.dangerBg,
+                            fg = EduTheme.colors.dangerFg,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Real coordinates card when a hardware fix exists
+                    if (r.latitude != null && r.longitude != null) {
+                        ErpCard(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        if (r.isLiveDeviceGps) "Live Coordinates (Device GPS)" else "Last Recorded GPS Fix",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EduTheme.colors.mutedText
+                                    )
+                                    Text(
+                                        "%.5f, %.5f".format(r.latitude, r.longitude),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = MonoFontFamily)
+                                    )
+                                    Text(
+                                        "Accuracy ±${r.accuracyMeters?.toInt() ?: 0}m • Updated ${r.lastLocationTime.ifBlank { "now" }}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EduTheme.colors.successFg
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val uri = Uri.parse(
+                                            "geo:${r.latitude},${r.longitude}?q=${r.latitude},${r.longitude}(${Uri.encode(r.busNo)})"
+                                        )
+                                        val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+                                        try { context.startActivity(mapIntent) } catch (_: ActivityNotFoundException) {}
+                                    },
+                                    modifier = Modifier.testTag("open_in_maps_btn")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Map,
+                                        contentDescription = stringResource(R.string.cd_open_maps),
+                                        tint = Indigo700
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+
                     LiveRouteMapCanvas(
                         progress = r.gpsProgress,
-                        modifier = Modifier.fillMaxWidth().height(175.dp)
+                        modifier = Modifier.fillMaxWidth().height(160.dp)
                     )
                     Spacer(Modifier.height(10.dp))
 
@@ -125,7 +310,10 @@ fun DriverGpsScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { autoSimulate = !autoSimulate },
+                            onClick = {
+                                if (isTrackingSelected) onStopLiveGps()
+                                autoSimulate = !autoSimulate
+                            },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("driver_simulate_btn"),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (autoSimulate) Rose500 else Indigo700
@@ -137,7 +325,7 @@ fun DriverGpsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text(if (autoSimulate) "Pause" else "Start Live")
+                            Text(if (autoSimulate) "Pause Sim" else "Simulate")
                         }
                         FilledTonalButton(
                             onClick = { onAdvanceGps(r) },
@@ -148,7 +336,7 @@ fun DriverGpsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
 
-                    // Driver action bar (Call / Chat / SOS)
+                    // Driver action bar (Traffic / SOS)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = { onTriggerAlert(r, "Delay Alert: +8m Traffic near junction") },
