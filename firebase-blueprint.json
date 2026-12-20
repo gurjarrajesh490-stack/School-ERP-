@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "ErpRecord": {
+      "title": "ErpRecord",
+      "description": "User-scoped EduSphere ERP entity document synced to Cloud Firestore with server timestamps.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning school operator"
+        },
+        "recordType": {
+          "type": "string",
+          "description": "Logical collection type such as student, invoice, attendance, school, etc."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable record summary"
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Secondary human-readable detail"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current workflow status badge"
+        },
+        "amountInr": {
+          "type": "integer",
+          "description": "Associated INR amount when applicable"
+        },
+        "dataMap": {
+          "type": "object",
+          "description": "Native Firestore map of entity fields"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Must be written with FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Must be written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "recordType", "title", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in school operator profile and workspace sync metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "activeSchoolName": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Root operator profile and workspace metadata"
+    },
+    "/users/{userId}/students/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Student admission-to-alumni lifecycle records"
+    },
+    "/users/{userId}/invoices/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Fee invoices, UPI/card payments, and digital receipts"
+    },
+    "/users/{userId}/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Daily student attendance records"
+    },
+    "/users/{userId}/schools/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Multi-tenant school campuses and SaaS plans"
+    },
+    "/users/{userId}/exams/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Exam marks and CBSE grade records"
+    },
+    "/users/{userId}/communications/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "SMS, Email, Push, and chat broadcasts"
+    },
+    "/users/{userId}/inventory/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Inventory stock, barcodes, and assets"
+    },
+    "/users/{userId}/staff/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Staff roster, leaves, and payroll status"
+    },
+    "/users/{userId}/books/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Library catalog, issues, returns, and fines"
+    },
+    "/users/{userId}/routes/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Transport routes and live GPS telemetry"
+    },
+    "/users/{userId}/hostel_rooms/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Hostel blocks, rooms, and bed occupancy"
+    },
+    "/users/{userId}/lms_items/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "LMS materials, assignments, and online tests"
+    },
+    "/users/{userId}/biometric_logs/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Biometric X-Face, AIMS, and fingerprint punch logs"
+    },
+    "/users/{userId}/activities/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Recent campus activity feed events"
+    }
+  }
+}

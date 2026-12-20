@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EduSphere ERP</string>
+    <string name="brand_subtitle">Multi-School SaaS ERP</string>
+    <string name="ai_assistant_title">EduSphere AI Assistant</string>
+    <string name="cd_open_menu">Open navigation sidebar</string>
+    <string name="cd_close_menu">Close navigation sidebar</string>
+    <string name="cd_open_ai">Open AI Assistant</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_add">Add</string>
+    <string name="cd_back">Back</string>
+</resources>

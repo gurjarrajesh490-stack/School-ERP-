@@ -1,0 +1,6 @@
+{
+  "name": "EduSphere ERP",
+  "description": "Multi-School ERP platform with Indian localization, 6 connected role views, local data persistence, and AI Assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
