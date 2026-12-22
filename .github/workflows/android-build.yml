@@ -1,4 +1,4 @@
-name: Android Debug Build
+name: Build & Release APK + AAB
 
 on:
   push:
@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build School Management Debug APK
+    name: Build School Management (APK & AAB)
     runs-on: ubuntu-latest
 
     steps:
@@ -90,11 +90,11 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      - name: Build Debug APK
+      - name: Build Debug APK and AAB
         shell: bash
         run: |
           set +e
-          ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --warning-mode=summary 2>&1 | tee build_output.log
+          ./gradlew :app:assembleDebug :app:bundleDebug --no-daemon --no-configuration-cache --warning-mode=summary 2>&1 | tee build_output.log
           EXIT_CODE=${PIPESTATUS[0]}
           if [ "$EXIT_CODE" -ne 0 ]; then
             echo "=== FAILURE SUMMARY ==="
@@ -103,10 +103,68 @@ jobs:
             echo "::error::${SUMMARY:-Gradle build failed — see FAILURE SUMMARY above}"
             exit "$EXIT_CODE"
           fi
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/*.apk release-assets/SchoolManagement-debug.apk
+          cp app/build/outputs/bundle/debug/*.aab release-assets/SchoolManagement-debug.aab
+          ls -lh release-assets/
 
-      - name: Upload Debug APK
+      - name: Build Signed Release APK and AAB (optional, if keystore secrets are set)
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
+            export KEYSTORE_PATH="$GITHUB_WORKSPACE/my-upload-key.jks"
+            ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --no-configuration-cache --warning-mode=summary
+            cp app/build/outputs/apk/release/*.apk release-assets/SchoolManagement-release.apk
+            cp app/build/outputs/bundle/release/*.aab release-assets/SchoolManagement-release.aab
+            rm -f "$GITHUB_WORKSPACE/my-upload-key.jks"
+            ls -lh release-assets/
+          else
+            echo "Release signing secrets not configured; publishing Debug APK and AAB only."
+          fi
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: school-management-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: school-management-apk
+          path: release-assets/*.apk
           if-no-files-found: error
+
+      - name: Upload AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: school-management-aab
+          path: release-assets/*.aab
+          if-no-files-found: error
+
+      - name: Publish to GitHub Releases (latest)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="latest"
+          {
+            echo "Automated School Management build from commit ${GITHUB_SHA::7}."
+            echo ""
+            echo "### Downloads"
+            echo "- **Android APK:** \`SchoolManagement-debug.apk\` (direct phone install)"
+            echo "- **Android AAB:** \`SchoolManagement-debug.aab\` (Android App Bundle)"
+            echo "- **Desktop / PC:** Install the APK in BlueStacks, ChromeOS, or Android Studio Emulator (a native Windows \`.exe\` is not built from this Android-only project)."
+          } > release_notes.txt
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "School Management (Latest)" --notes-file release_notes.txt --latest
+          else
+            gh release create "$TAG" release-assets/* \
+              --target "$GITHUB_SHA" \
+              --title "School Management (Latest)" \
+              --notes-file release_notes.txt \
+              --latest
+          fi
