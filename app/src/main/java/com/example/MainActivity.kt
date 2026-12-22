@@ -208,6 +208,8 @@ private fun EduSphereRootApp(
                                 EcosystemRole.SCHOOL_PORTAL -> when (activeModule) {
                                     ErpModule.DASHBOARD -> DashboardScreen(
                                         snapshot = snapshot,
+                                        cloudSyncState = cloudSyncState,
+                                        onSyncCloudNow = { vm.syncToCloudNow(silent = false) },
                                         onNavigateModule = vm::selectModule,
                                         onOpenAi = { vm.setAiDrawerOpen(true) },
                                         onQuickAddStudent = { showQuickAddStudent = true },
@@ -231,6 +233,7 @@ private fun EduSphereRootApp(
                                         onSyncBiometrics = vm::syncBiometricDevices
                                     )
                                     ErpModule.FEES -> FeesScreen(
+                                        schoolName = snapshot.activeSchool?.name ?: "School Management",
                                         invoices = snapshot.invoices,
                                         onCollectFee = vm::collectFee,
                                         onCreateInvoice = vm::createInvoice,

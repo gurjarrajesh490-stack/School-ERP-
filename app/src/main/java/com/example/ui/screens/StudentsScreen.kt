@@ -15,10 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.core.dialPhoneNumber
 import com.example.core.formatInr
+import com.example.core.sharePlainText
 import com.example.data.StudentEntity
 import com.example.data.StudentLifecycleStage
 import com.example.ui.components.*
@@ -34,6 +39,7 @@ fun StudentsScreen(
     onPromoteStudent: (StudentEntity, String) -> Unit,
     onDeleteStudent: (StudentEntity) -> Unit,
 ) {
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedStage by remember { mutableStateOf("All") }
     var selectedStudent by remember { mutableStateOf<StudentEntity?>(null) }
@@ -174,6 +180,39 @@ fun StudentsScreen(
                     Text("Guardian: ${st.guardianName} (${st.phone})")
                     Text("Bus Route: ${st.busRoute} • Blood Group: ${st.bloodGroup}")
                     Text("Current Stage: ${st.stage}")
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { dialPhoneNumber(context, st.phone) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("call_parent_btn")
+                        ) {
+                            Icon(Icons.Rounded.Call, contentDescription = stringResource(R.string.cd_call_parent), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Call")
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                val feeText = if (st.feeDueInr > 0) "Pending Fee: ${formatInr(st.feeDueInr)}" else "Fees: Paid"
+                                sharePlainText(
+                                    context = context,
+                                    subject = "Student Update: ${st.name}",
+                                    body = buildString {
+                                        appendLine("School Management • Student Progress")
+                                        appendLine("Student: ${st.name} (${st.admissionNo})")
+                                        appendLine("Class: ${st.className}-${st.section}")
+                                        appendLine("Attendance: ${st.attendancePercent}%")
+                                        appendLine(feeText)
+                                        appendLine("Stage: ${st.stage}")
+                                    }
+                                )
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("share_student_btn")
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.cd_share_update), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Share")
+                        }
+                    }
                     Spacer(Modifier.height(6.dp))
                     Text("Move Lifecycle Stage:", style = MaterialTheme.typography.labelLarge)
                     Row(

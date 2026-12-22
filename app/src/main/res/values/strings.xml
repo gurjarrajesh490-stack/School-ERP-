@@ -16,4 +16,9 @@
     <string name="cd_location_settings">Open device location settings</string>
     <string name="gps_permission_denied">Location permission denied. Allow location access to share live GPS.</string>
     <string name="gps_disabled_message">Device GPS is turned off. Turn on Location to stream live coordinates.</string>
+    <string name="cd_share_receipt">Share fee receipt</string>
+    <string name="cd_call_parent">Call parent phone number</string>
+    <string name="cd_share_update">Share student update</string>
+    <string name="cd_send_fee_reminder">Share fee reminder</string>
+    <string name="cd_sync_backup">Sync real time cloud backup</string>
 </resources>

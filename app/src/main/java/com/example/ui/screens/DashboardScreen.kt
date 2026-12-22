@@ -20,9 +20,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.core.currentGreeting
 import com.example.core.formatInr
 import com.example.data.ActivityEventEntity
+import com.example.data.CloudSyncState
 import com.example.data.ErpModule
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -31,6 +34,8 @@ import com.example.viewmodel.ErpUiSnapshot
 @Composable
 fun DashboardScreen(
     snapshot: ErpUiSnapshot,
+    cloudSyncState: CloudSyncState,
+    onSyncCloudNow: () -> Unit,
     onNavigateModule: (ErpModule) -> Unit,
     onOpenAi: () -> Unit,
     onQuickAddStudent: () -> Unit,
@@ -69,18 +74,50 @@ fun DashboardScreen(
                             fg = PureWhite
                         )
                         StatusBadge(
-                            text = activeSchool?.board ?: "CBSE",
+                            text = activeSchool?.board ?: "CBSE • NCERT",
                             bg = Teal400.copy(alpha = 0.25f),
                             fg = Teal400
                         )
                     }
                     Text(
-                        text = "${currentGreeting()}, ${activeSchool?.name ?: "EduSphere Campus"}",
+                        text = "${currentGreeting()}, ${activeSchool?.name ?: "School Management"}",
                         style = MaterialTheme.typography.headlineMedium,
                         color = PureWhite
                     )
+                    val (backupText, backupIcon, backupColor) = when (cloudSyncState) {
+                        is CloudSyncState.Syncing -> Triple("Real time backup syncing…", Icons.Rounded.Sync, Color(0xFFFCD34D))
+                        is CloudSyncState.Synced -> Triple("Backup synced • ${cloudSyncState.docCount} records", Icons.Rounded.CloudDone, Teal400)
+                        is CloudSyncState.Error -> Triple("Backup retry needed • Tap to sync", Icons.Rounded.CloudOff, Color(0xFFFCA5A5))
+                        CloudSyncState.Idle -> Triple("Real time backup ready • Tap to sync", Icons.Rounded.CloudQueue, Indigo100)
+                    }
+                    Surface(
+                        onClick = onSyncCloudNow,
+                        color = PureWhite.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(99.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("dashboard_backup_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                backupIcon,
+                                contentDescription = stringResource(R.string.cd_sync_backup),
+                                tint = backupColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = backupText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = PureWhite
+                            )
+                        }
+                    }
                     Text(
-                        text = "Here's what's happening across attendance, fees, exams, and live fleet today.",
+                        text = "Manage attendance, ₹ fees, exams, reports & live GPS in one place.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Indigo100
                     )
@@ -156,7 +193,7 @@ fun DashboardScreen(
                     KpiCard(
                         label = "Total Classes",
                         value = "18",
-                        subtitle = "CBSE Sec A–C",
+                        subtitle = "CBSE, NCERT & More",
                         icon = Icons.Rounded.MeetingRoom,
                         accentBg = EduTheme.colors.purpleBg,
                         accentFg = EduTheme.colors.purpleFg,

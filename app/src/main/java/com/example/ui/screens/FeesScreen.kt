@@ -12,10 +12,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.core.formatInr
+import com.example.core.sharePlainText
 import com.example.data.FeeInvoiceEntity
 import com.example.data.PaymentMethod
 import com.example.ui.components.*
@@ -26,11 +30,13 @@ import com.example.ui.theme.PureWhite
 
 @Composable
 fun FeesScreen(
+    schoolName: String,
     invoices: List<FeeInvoiceEntity>,
     onCollectFee: (FeeInvoiceEntity, Int, PaymentMethod) -> Unit,
     onCreateInvoice: (studentName: String, className: String, title: String, amount: Int, dueDate: String) -> Unit,
     onSendReminders: () -> Unit,
 ) {
+    val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var filterStatus by remember { mutableStateOf("All") }
     var checkoutInvoice by remember { mutableStateOf<FeeInvoiceEntity?>(null) }
@@ -168,14 +174,39 @@ fun FeesScreen(
                             )
                         }
                         if (due > 0) {
-                            Button(
-                                onClick = { checkoutInvoice = inv },
-                                colors = ButtonDefaults.buttonColors(containerColor = Indigo700, contentColor = PureWhite),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("collect_fee_${inv.id}")
-                            ) {
-                                Text("Pay / Collect")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        sharePlainText(
+                                            context = context,
+                                            subject = "Fee Reminder: ${inv.invoiceNo}",
+                                            body = buildString {
+                                                appendLine("$schoolName • Fee Reminder")
+                                                appendLine("Student: ${inv.studentName} (${inv.className})")
+                                                appendLine("Invoice: ${inv.invoiceNo} - ${inv.title}")
+                                                appendLine("Balance Due: ${formatInr(due)}")
+                                                appendLine("Due Date: ${inv.dueDate}")
+                                                append("Please clear dues at the earliest. Thank you!")
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("share_fee_reminder_${inv.id}")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Share,
+                                        contentDescription = stringResource(R.string.cd_send_fee_reminder),
+                                        tint = Indigo700
+                                    )
+                                }
+                                Button(
+                                    onClick = { checkoutInvoice = inv },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Indigo700, contentColor = PureWhite),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("collect_fee_${inv.id}")
+                                ) {
+                                    Text("Pay / Collect")
+                                }
                             }
                         } else {
                             OutlinedButton(
@@ -260,7 +291,33 @@ fun FeesScreen(
                     Text("Date: ${inv.paidAt.ifBlank { "Today" }}")
                 }
             },
-            confirmButton = { Button(onClick = { receiptInvoice = null }) { Text("Close") } }
+            confirmButton = {
+                Button(
+                    onClick = {
+                        sharePlainText(
+                            context = context,
+                            subject = "Fee Receipt ${inv.receiptNo}",
+                            body = buildString {
+                                appendLine("$schoolName • Official Fee Receipt")
+                                appendLine("Status: PAID • VERIFIED")
+                                appendLine("Receipt No: ${inv.receiptNo}")
+                                appendLine("Invoice: ${inv.invoiceNo}")
+                                appendLine("Student: ${inv.studentName} (${inv.className})")
+                                appendLine("Fee Head: ${inv.title}")
+                                appendLine("Amount Paid: ${formatInr(inv.paidInr)}")
+                                appendLine("Method: ${inv.paymentMethod.ifBlank { "UPI / Online" }}")
+                                append("Date: ${inv.paidAt.ifBlank { "Today" }}")
+                            }
+                        )
+                    },
+                    modifier = Modifier.testTag("share_receipt_btn")
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.cd_share_receipt), modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Share Receipt")
+                }
+            },
+            dismissButton = { TextButton(onClick = { receiptInvoice = null }) { Text("Close") } }
         )
     }
 
