@@ -74,6 +74,11 @@ private fun EduSphereAuthGate() {
                     signOutUser(credentialManager, scope) {
                         currentUser = null
                     }
+                },
+                onDeleteAuthUser = {
+                    deleteFirebaseAccount(credentialManager).also { res ->
+                        if (res.isSuccess) currentUser = null
+                    }
                 }
             )
         }
@@ -85,10 +90,12 @@ private fun EduSphereRootApp(
     uid: String,
     userEmail: String?,
     onSignOut: () -> Unit,
+    onDeleteAuthUser: suspend () -> Result<Unit>,
     vm: ErpViewModel = viewModel(key = uid)
 ) {
     val snapshot by vm.uiData.collectAsStateWithLifecycle()
     val cloudSyncState by vm.cloudSyncState.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
     val gpsState by vm.gpsState.collectAsStateWithLifecycle()
     val liveTrackingRouteId by vm.liveTrackingRouteId.collectAsStateWithLifecycle()
     val activeRole by vm.activeRole.collectAsStateWithLifecycle()
@@ -104,9 +111,10 @@ private fun EduSphereRootApp(
     val scope = rememberCoroutineScope()
     var showQuickAddStudent by remember { mutableStateOf(false) }
 
-    // Mirror ERP snapshot to school-erp-28909 Firestore on initial sign-in
+    // Mirror ERP snapshot to school-erp-28909 Firestore on initial sign-in and check for newer release
     LaunchedEffect(uid) {
         vm.syncToCloudNow(silent = true)
+        vm.checkForUpdates(silent = true)
     }
 
     LaunchedEffect(toastMessage) {
@@ -209,6 +217,7 @@ private fun EduSphereRootApp(
                                     ErpModule.DASHBOARD -> DashboardScreen(
                                         snapshot = snapshot,
                                         cloudSyncState = cloudSyncState,
+                                        updateState = updateState,
                                         onSyncCloudNow = { vm.syncToCloudNow(silent = false) },
                                         onNavigateModule = vm::selectModule,
                                         onOpenAi = { vm.setAiDrawerOpen(true) },
@@ -280,8 +289,20 @@ private fun EduSphereRootApp(
                                         settings = snapshot.settings,
                                         userEmail = userEmail,
                                         cloudSyncState = cloudSyncState,
+                                        updateState = updateState,
+                                        onCheckUpdates = { vm.checkForUpdates(silent = false) },
                                         onSyncCloudNow = { vm.syncToCloudNow(silent = false) },
                                         onSignOut = onSignOut,
+                                        onDeleteAccount = { onDone ->
+                                            scope.launch {
+                                                val wipe = vm.wipeAccountData()
+                                                if (wipe.isFailure) {
+                                                    onDone(wipe)
+                                                } else {
+                                                    onDone(onDeleteAuthUser())
+                                                }
+                                            }
+                                        },
                                         onUpdateSettings = vm::updateSettings,
                                         onBackupNow = vm::triggerBackupNow
                                     )

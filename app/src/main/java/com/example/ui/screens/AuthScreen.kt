@@ -95,6 +95,32 @@ fun attemptAutoSignIn(
     }
 }
 
+fun getSigningSha1(context: Context): String? = try {
+    val pm = context.packageManager
+    val sigBytes = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        )
+        info.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+    } else {
+        @Suppress("DEPRECATION")
+        val info = pm.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_SIGNATURES
+        )
+        @Suppress("DEPRECATION")
+        info.signatures?.firstOrNull()?.toByteArray()
+    }
+    sigBytes?.let { bytes ->
+        java.security.MessageDigest.getInstance("SHA-1")
+            .digest(bytes)
+            .joinToString(":") { "%02X".format(it) }
+    }
+} catch (_: Exception) {
+    null
+}
+
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
@@ -110,7 +136,7 @@ fun onGoogleSignInClicked(
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        onAuthError("Google Sign-In config missing (default_web_client_id). Check app/google-services.json.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -126,13 +152,46 @@ fun onGoogleSignInClicked(
                 onAuthError("Unexpected credential type returned.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val raw = e.message.orEmpty()
+            Log.w("Auth", "Google Sign-In cancelled/interrupted: $raw", e)
+            val looksLikeConfigOrError = raw.contains("28444") ||
+                raw.contains("developer", ignoreCase = true) ||
+                raw.contains("not set up", ignoreCase = true) ||
+                raw.contains("reauth", ignoreCase = true) ||
+                raw.contains("blocked", ignoreCase = true) ||
+                raw.contains("failed", ignoreCase = true) ||
+                raw.contains("error", ignoreCase = true) ||
+                raw.contains("config", ignoreCase = true)
+            if (looksLikeConfigOrError) {
+                val sha = getSigningSha1(context) ?: "unavailable"
+                onAuthError(
+                    "Google Sign-In failed: $raw\n\nCheck:\n1. Add this APK SHA-1 in Firebase Console:\n$sha\n2. Enable Google Sign-In in Firebase Auth.\n3. Add your Gmail under OAuth Test Users (if app is in Testing mode)."
+                )
+            } else {
+                // On real devices, Play Services sometimes emits a cancellation after picking an account
+                // when SHA-1 mismatches or OAuth consent screen rejects the account without extra detail.
+                val sha = getSigningSha1(context)
+                val hint = if (sha != null) "\nAPK SHA-1: $sha" else ""
+                onAuthError("Sign-in did not complete ($raw). If you picked an account and returned here, verify this APK SHA-1 is added in Firebase Console & Google Sign-In is enabled.$hint")
+                onAuthCancelled()
+            }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: com.google.firebase.auth.FirebaseAuthException) {
+            Log.e("Auth", "Firebase Auth failed: ${e.errorCode}", e)
+            val friendly = when (e.errorCode) {
+                "ERROR_OPERATION_NOT_ALLOWED" ->
+                    "Google Sign-In is disabled in Firebase Console → Authentication → Sign-in method."
+                "ERROR_INVALID_CREDENTIAL" ->
+                    "Google token was rejected. Verify Web Client ID & SHA-1 in Firebase Console."
+                else -> e.localizedMessage ?: "Firebase Sign-In failed (${e.errorCode})."
+            }
+            onAuthError(friendly)
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")
+            val sha = getSigningSha1(context)
+            val extra = if (sha != null) "\nAPK SHA-1: $sha" else ""
+            onAuthError("${e.localizedMessage ?: "Sign in failed. Please try again."}$extra")
         }
     }
 }
@@ -156,6 +215,30 @@ fun signOutUser(
     }
 }
 
+suspend fun deleteFirebaseAccount(
+    credentialManager: CredentialManager
+): Result<Unit> = withContext(NonCancellable) {
+    try {
+        val user = Firebase.auth.currentUser
+            ?: return@withContext Result.failure(IllegalStateException("No signed-in account found."))
+        user.delete().await()
+        try {
+            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: Exception) {
+            Log.w("Auth", "Failed to clear credential state after delete: ${e.message}")
+        }
+        Result.success(Unit)
+    } catch (e: com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
+        Result.failure(
+            IllegalStateException("For security, please Sign Out, sign in again, and then retry Delete Account.")
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+}
+
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit
@@ -167,6 +250,7 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingSilent by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -248,7 +332,7 @@ fun AuthScreen(
                     ) {
                         Row(
                             modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Rounded.ErrorOutline, contentDescription = "Error", tint = EduTheme.colors.dangerFg, modifier = Modifier.size(18.dp))
@@ -309,8 +393,27 @@ fun AuthScreen(
                         Text("Sign in with Google", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     }
                 }
+
+                TextButton(
+                    onClick = { showPrivacyPolicy = true },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("auth_privacy_policy_btn")
+                ) {
+                    Icon(
+                        Icons.Rounded.PrivacyTip,
+                        contentDescription = "Privacy Policy",
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Privacy Policy & Data Safety", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
+    }
+
+    if (showPrivacyPolicy) {
+        com.example.ui.components.PrivacyPolicyDialog(onDismiss = { showPrivacyPolicy = false })
     }
 }
 
@@ -321,3 +424,4 @@ private fun FeatureRow(text: String) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = EduTheme.colors.indigoFg)
     }
 }
+

@@ -148,6 +148,14 @@ fun DriverGpsScreen(
                     }
                     Spacer(Modifier.height(10.dp))
 
+                    // Prominent Location Disclosure (Google Play Policy)
+                    Text(
+                        text = "Location is accessed only in the foreground while you tap \"Use My Live Phone GPS\" to share live bus coordinates with your school account. No background tracking.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EduTheme.colors.mutedText
+                    )
+                    Spacer(Modifier.height(6.dp))
+
                     // Primary Real Device GPS control
                     Button(
                         onClick = {

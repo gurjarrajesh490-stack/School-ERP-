@@ -131,11 +131,20 @@ fun SettingsScreen(
     settings: ErpSettingsEntity,
     userEmail: String?,
     cloudSyncState: com.example.data.CloudSyncState,
+    updateState: com.example.core.UpdateCheckState,
+    onCheckUpdates: () -> Unit,
     onSyncCloudNow: () -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: (onDone: (Result<Unit>) -> Unit) -> Unit,
     onUpdateSettings: ((ErpSettingsEntity) -> ErpSettingsEntity) -> Unit,
     onBackupNow: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var isDeleting by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -145,7 +154,7 @@ fun SettingsScreen(
     ) {
         item {
             Text("Platform Settings", style = MaterialTheme.typography.headlineSmall)
-            Text("Multi-language (22+ incl. RTL), RBAC & AES-256 security", style = MaterialTheme.typography.bodySmall, color = EduTheme.colors.mutedText)
+            Text("Multi-language (22+ incl. RTL), cloud backup & privacy controls", style = MaterialTheme.typography.bodySmall, color = EduTheme.colors.mutedText)
         }
 
         // Firebase Cloud Sync & Google Account Card
@@ -216,21 +225,18 @@ fun SettingsScreen(
             }
         }
 
-        // Security & Backup Card
+        // Backup & App Preferences Card
         item {
             ErpCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Security, contentDescription = "Security", tint = EduTheme.colors.successFg)
-                    Text("AES-256 Encryption & Backups", style = MaterialTheme.typography.titleMedium)
+                    Icon(Icons.Rounded.Backup, contentDescription = "Backups", tint = EduTheme.colors.successFg)
+                    Text("Cloud Backup & Preferences", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
-                    StatusBadge("VERIFIED", EduTheme.colors.successBg, EduTheme.colors.successFg)
+                    StatusBadge("HTTPS / TLS", EduTheme.colors.successBg, EduTheme.colors.successFg)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Last Backup: ${settings.lastBackupLabel}", style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily), color = EduTheme.colors.mutedText)
                 Spacer(Modifier.height(8.dp))
-                SettingToggle("AES-256 Database Encryption", settings.aesEncryptionEnabled) { v ->
-                    onUpdateSettings { it.copy(aesEncryptionEnabled = v) }
-                }
                 SettingToggle("Automated Cloud Backup", settings.autoCloudBackup) { v ->
                     onUpdateSettings { it.copy(autoCloudBackup = v) }
                 }
@@ -247,7 +253,121 @@ fun SettingsScreen(
                 Button(onClick = onBackupNow, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.Backup, contentDescription = "Backup Now", modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Run Encrypted Backup Now")
+                    Text("Run Cloud Backup Now")
+                }
+            }
+        }
+
+        // App Version & In-Place Updates Card (Play Store compliant)
+        item {
+            ErpCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = "App Updates", tint = EduTheme.colors.tealFg)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("App Version & Updates", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Installed: v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                            color = EduTheme.colors.mutedText
+                        )
+                    }
+                    when (updateState) {
+                        is com.example.core.UpdateCheckState.UpdateAvailable ->
+                            StatusBadge("v${updateState.info.latestVersionName}", EduTheme.colors.tealBg, EduTheme.colors.tealFg)
+                        is com.example.core.UpdateCheckState.UpToDate ->
+                            StatusBadge("UP TO DATE", EduTheme.colors.successBg, EduTheme.colors.successFg)
+                        is com.example.core.UpdateCheckState.Checking ->
+                            StatusBadge("CHECKING…", EduTheme.colors.warningBg, EduTheme.colors.warningFg)
+                        else -> Unit
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "New versions use the same App ID and signing key so you can install updates directly over the old app without losing data.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = EduTheme.colors.mutedText
+                )
+                if (updateState is com.example.core.UpdateCheckState.Error) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(updateState.message, style = MaterialTheme.typography.labelSmall, color = EduTheme.colors.dangerFg)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onCheckUpdates,
+                        enabled = updateState !is com.example.core.UpdateCheckState.Checking,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Check for updates", modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Check Updates")
+                    }
+                    if (updateState is com.example.core.UpdateCheckState.UpdateAvailable) {
+                        Button(
+                            onClick = { com.example.core.AppUpdateChecker.openUpdatePage(context, updateState.info.releaseUrl) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Text("Update Now")
+                        }
+                    } else {
+                        FilledTonalButton(
+                            onClick = { com.example.core.AppUpdateChecker.openUpdatePage(context) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Text("Releases Page")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Play Store Privacy & Account Deletion Card
+        item {
+            ErpCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.PrivacyTip, contentDescription = "Privacy & Account", tint = EduTheme.colors.indigoFg)
+                    Text("Privacy & Account Deletion", style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Review how your school data and optional foreground GPS are handled, or permanently delete your account and all cloud/local data.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = EduTheme.colors.mutedText
+                )
+                deleteError?.let { err ->
+                    Spacer(Modifier.height(6.dp))
+                    StatusBadge(err, EduTheme.colors.dangerBg, EduTheme.colors.dangerFg, modifier = Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showPrivacyPolicy = true },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.PrivacyTip, contentDescription = "Privacy Policy", modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Privacy Policy")
+                    }
+                    Button(
+                        onClick = {
+                            deleteError = null
+                            showDeleteConfirm = true
+                        },
+                        enabled = !isDeleting,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EduTheme.colors.dangerFg,
+                            contentColor = androidx.compose.ui.graphics.Color.White
+                        ),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.DeleteForever, contentDescription = "Delete Account", modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isDeleting) "Deleting…" else "Delete Account")
+                    }
                 }
             }
         }
@@ -304,6 +424,49 @@ fun SettingsScreen(
             }
         }
         item { Spacer(Modifier.height(20.dp)) }
+    }
+
+    if (showPrivacyPolicy) {
+        com.example.ui.components.PrivacyPolicyDialog(onDismiss = { showPrivacyPolicy = false })
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!isDeleting) showDeleteConfirm = false },
+            icon = { Icon(Icons.Rounded.DeleteForever, contentDescription = "Delete Account", tint = EduTheme.colors.dangerFg) },
+            title = { Text("Delete Account & All Data?") },
+            text = {
+                Text(
+                    "This permanently deletes your Google sign-in account in this app, all Firebase cloud backup records, and all local data on this device. This action cannot be undone.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        isDeleting = true
+                        showDeleteConfirm = false
+                        onDeleteAccount { result ->
+                            isDeleting = false
+                            result.onFailure { err ->
+                                deleteError = err.localizedMessage ?: "Account deletion failed. Please sign in again and retry."
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EduTheme.colors.dangerFg,
+                        contentColor = androidx.compose.ui.graphics.Color.White
+                    )
+                ) {
+                    Text("Delete Permanently")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

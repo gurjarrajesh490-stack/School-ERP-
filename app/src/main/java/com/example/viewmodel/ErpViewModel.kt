@@ -4,11 +4,14 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.ai.AiAssistantManager
 import com.example.ai.AiChatMessage
 import com.example.ai.AiUiState
+import com.example.core.AppUpdateChecker
 import com.example.core.DeviceLocationTracker
 import com.example.core.GpsTrackingState
+import com.example.core.UpdateCheckState
 import com.example.core.calculateCbseGrade
 import com.example.core.currentTimeLabel
 import com.example.core.formatInr
@@ -69,6 +72,9 @@ class ErpViewModel(application: Application) : AndroidViewModel(application) {
 
     val cloudSyncState: StateFlow<CloudSyncState> = cloudSync.syncState
     val gpsState: StateFlow<GpsTrackingState> = locationTracker.state
+
+    private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
 
     private val _liveTrackingRouteId = MutableStateFlow<Int?>(null)
     val liveTrackingRouteId: StateFlow<Int?> = _liveTrackingRouteId.asStateFlow()
@@ -460,6 +466,42 @@ class ErpViewModel(application: Application) : AndroidViewModel(application) {
         repository.updateRoute(updated, "Safety alert raised")
         cloudSync.syncRoute(updated)
         showToast("Alert broadcast: ${updated.safetyAlert}")
+    }
+
+    suspend fun wipeAccountData(): Result<Unit> {
+        locationTracker.stop()
+        _liveTrackingRouteId.value = null
+        val cloudResult = cloudSync.deleteAllUserCloudData()
+        if (cloudResult.isFailure) {
+            return Result.failure(cloudResult.exceptionOrNull() ?: IllegalStateException("Failed to delete cloud data."))
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            EduSphereDatabase.getInstance(getApplication()).clearAllTables()
+        }
+        return Result.success(Unit)
+    }
+
+    fun checkForUpdates(silent: Boolean = false) = viewModelScope.launch {
+        if (!silent) _updateState.value = UpdateCheckState.Checking
+        val result = AppUpdateChecker.checkForUpdate()
+        result.onSuccess { info ->
+            if (info.hasUpdate) {
+                _updateState.value = UpdateCheckState.UpdateAvailable(info)
+                if (!silent) showToast("Update v${info.latestVersionName} is available!")
+            } else {
+                _updateState.value = UpdateCheckState.UpToDate(
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE
+                )
+                if (!silent) showToast("App is up to date (v${BuildConfig.VERSION_NAME})")
+            }
+        }.onFailure { err ->
+            if (!silent) {
+                _updateState.value = UpdateCheckState.Error(
+                    err.localizedMessage ?: "Unable to check for updates right now."
+                )
+            }
+        }
     }
 
     override fun onCleared() {

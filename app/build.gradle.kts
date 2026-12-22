@@ -16,8 +16,8 @@ android {
     applicationId = "com.walkerfincorp.edusphere"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 2
+    versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

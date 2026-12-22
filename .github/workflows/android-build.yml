@@ -52,11 +52,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare debug keystore
+        shell: bash
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -s debug.keystore.base64 ]; then
               tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+              echo "Restored debug.keystore from debug.keystore.base64."
             else
+              echo "::warning::debug.keystore.base64 not found! Generated keystore SHA-1 will NOT match Firebase Console and Google Sign-In will fail."
               keytool -genkeypair -v \
                 -keystore debug.keystore \
                 -storepass android \
@@ -68,6 +71,7 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
       - name: Prepare google-services.json (from GitHub Secret or repo)
         env:
@@ -90,6 +94,15 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
+      - name: Compute auto-incrementing version
+        shell: bash
+        run: |
+          APP_VERSION_CODE=$((GITHUB_RUN_NUMBER + 10))
+          APP_VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          echo "APP_VERSION_CODE=$APP_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=$APP_VERSION_NAME" >> "$GITHUB_ENV"
+          echo "Building version $APP_VERSION_NAME (versionCode=$APP_VERSION_CODE)"
+
       - name: Build Debug APK and AAB
         shell: bash
         run: |
@@ -106,6 +119,14 @@ jobs:
           mkdir -p release-assets
           cp app/build/outputs/apk/debug/*.apk release-assets/SchoolManagement-debug.apk
           cp app/build/outputs/bundle/debug/*.aab release-assets/SchoolManagement-debug.aab
+          cat > release-assets/version.json <<EOF
+          {
+            "versionCode": ${APP_VERSION_CODE},
+            "versionName": "${APP_VERSION_NAME}",
+            "releaseUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/latest",
+            "notes": "Install directly over the previous app to update without deleting data."
+          }
+          EOF
           ls -lh release-assets/
 
       - name: Build Signed Release APK and AAB (optional, if keystore secrets are set)
@@ -150,21 +171,22 @@ jobs:
         run: |
           TAG="latest"
           {
-            echo "Automated School Management build from commit ${GITHUB_SHA::7}."
+            echo "School Management **v${APP_VERSION_NAME}** (versionCode \`${APP_VERSION_CODE}\`) from commit ${GITHUB_SHA::7}."
             echo ""
-            echo "### Downloads"
-            echo "- **Android APK:** \`SchoolManagement-debug.apk\` (direct phone install)"
+            echo "### Downloads (In-place update — no need to uninstall old app)"
+            echo "- **Android APK:** \`SchoolManagement-debug.apk\` (install over previous version)"
             echo "- **Android AAB:** \`SchoolManagement-debug.aab\` (Android App Bundle)"
-            echo "- **Desktop / PC:** Install the APK in BlueStacks, ChromeOS, or Android Studio Emulator (a native Windows \`.exe\` is not built from this Android-only project)."
+            echo "- **Update Metadata:** \`version.json\` (used by in-app Check for Updates)"
+            echo "- **Desktop / PC:** Install the APK in BlueStacks, ChromeOS, or Android Studio Emulator."
           } > release_notes.txt
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
-            gh release edit "$TAG" --title "School Management (Latest)" --notes-file release_notes.txt --latest
+            gh release edit "$TAG" --title "School Management v${APP_VERSION_NAME}" --notes-file release_notes.txt --latest
           else
             gh release create "$TAG" release-assets/* \
               --target "$GITHUB_SHA" \
-              --title "School Management (Latest)" \
+              --title "School Management v${APP_VERSION_NAME}" \
               --notes-file release_notes.txt \
               --latest
           fi

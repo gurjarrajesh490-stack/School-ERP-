@@ -322,4 +322,35 @@ class FirestoreErpSync(context: Context) {
                 "isLiveDeviceGps" to route.isLiveDeviceGps
             )
         )
+
+    suspend fun deleteAllUserCloudData(): Result<Int> {
+        val collections = listOf(
+            "students", "invoices", "attendance", "schools", "exams",
+            "communications", "inventory", "staff", "books", "routes",
+            "hostel_rooms", "lms_items", "biometric_logs", "activities"
+        )
+        var currentPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        return try {
+            val uid = requireUserId()
+            val userDoc = db.collection("users").document(uid)
+            var deleted = 0
+            for (col in collections) {
+                currentPath = "users/$uid/$col"
+                val docs = userDoc.collection(col).get().await().documents
+                for (doc in docs) {
+                    doc.reference.delete().await()
+                    deleted++
+                }
+            }
+            currentPath = userDoc.path
+            userDoc.delete().await()
+            _syncState.value = CloudSyncState.Idle
+            Result.success(deleted)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, currentPath)
+            Result.failure(e)
+        }
+    }
 }

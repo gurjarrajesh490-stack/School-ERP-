@@ -20,8 +20,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.core.AppUpdateChecker
+import com.example.core.UpdateCheckState
 import com.example.core.currentGreeting
 import com.example.core.formatInr
 import com.example.data.ActivityEventEntity
@@ -35,12 +38,14 @@ import com.example.viewmodel.ErpUiSnapshot
 fun DashboardScreen(
     snapshot: ErpUiSnapshot,
     cloudSyncState: CloudSyncState,
+    updateState: UpdateCheckState,
     onSyncCloudNow: () -> Unit,
     onNavigateModule: (ErpModule) -> Unit,
     onOpenAi: () -> Unit,
     onQuickAddStudent: () -> Unit,
     onSyncBiometric: () -> Unit,
 ) {
+    val context = LocalContext.current
     val activeSchool = snapshot.activeSchool
     val totalCollected = snapshot.totalCollectedInr
     val totalBilled = (totalCollected + snapshot.totalPendingInr).coerceAtLeast(1L)
@@ -148,6 +153,42 @@ fun DashboardScreen(
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = "Ask AI", modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Ask AI", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update Available Banner (Play Store policy compliant: opens external release link)
+        if (updateState is UpdateCheckState.UpdateAvailable) {
+            item {
+                ErpCard(contentPadding = 12.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.SystemUpdate,
+                            contentDescription = "Update available",
+                            tint = EduTheme.colors.tealFg
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "New Update: v${updateState.info.latestVersionName}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                "Install over the existing app without deleting data.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = EduTheme.colors.mutedText
+                            )
+                        }
+                        Button(
+                            onClick = { AppUpdateChecker.openUpdatePage(context, updateState.info.releaseUrl) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("dashboard_update_now_btn")
+                        ) {
+                            Text("Update")
                         }
                     }
                 }
