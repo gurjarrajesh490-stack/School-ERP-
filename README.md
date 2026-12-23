@@ -27,15 +27,18 @@ Multi-school management Android app (**CBSE, NCERT & Other Boards**) with **Real
 - **Live Device GPS Tracking** for Driver App (foreground `FusedLocationProviderClient` + Maps link + SOS alerts)
 - **Certificates & Reports** with live totals and Android share/export
 - **Multi-role Ecosystem** (School Portal, Super Admin, Parent/Student, Staff/Admin, Driver GPS, Biometric Agent Simulator)
+- **Instant School Owner & Staff Roles** — Any Google account signs in as School Owner and creates staff (`Principal`, `Class Teacher`, `Accountant`, `Transport Manager`, `Librarian`, `Hostel Warden`, `Receptionist`) with role-based module views
+- **In-Place Auto-Updates** — Auto-incrementing `versionCode` with fixed signing key and `version.json` update checker (Play Store compliant)
 - **AI Assistant** powered by Firebase AI Logic
 
 ---
 
 ## GitHub Actions Setup
 
-Required repository secret (`Settings → Secrets and variables → Actions`):
+Required repository secrets (`Settings → Secrets and variables → Actions`):
 
 - `GOOGLE_SERVICES_JSON` — Full contents of your Firebase `google-services.json` (`com.walkerfincorp.edusphere`)
+- `DEBUG_KEYSTORE_BASE64` — Fixed debug keystore (base64) so every build keeps the **same SHA-1** (`72:F7:69:02:FA:33:4E:8C:48:B5:EE:17:D9:9A:91:27:6A:33:36:52`), keeping Google Sign-In working and enabling in-place updates without uninstalling the old app
 
 Optional secrets for signed **Play Store Release** APK & AAB builds:
 
