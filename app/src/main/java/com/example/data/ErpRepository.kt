@@ -155,6 +155,11 @@ class ErpRepository(private val dao: ErpDao) {
         }
     }
 
+    suspend fun addStaff(member: StaffMemberEntity) {
+        dao.insertStaff(member)
+        logActivity("HR & Payroll", "Staff account created", "${member.name} • ${member.role}", "purple")
+    }
+
     suspend fun updateStaff(member: StaffMemberEntity, logText: String) {
         dao.updateStaff(member)
         logActivity("HR & Payroll", logText, "${member.name} • ${member.role}", "purple")

@@ -6,8 +6,10 @@ import android.content.ContextWrapper
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -165,14 +167,12 @@ fun onGoogleSignInClicked(
             if (looksLikeConfigOrError) {
                 val sha = getSigningSha1(context) ?: "unavailable"
                 onAuthError(
-                    "Google Sign-In failed: $raw\n\nCheck:\n1. Add this APK SHA-1 in Firebase Console:\n$sha\n2. Enable Google Sign-In in Firebase Auth.\n3. Add your Gmail under OAuth Test Users (if app is in Testing mode)."
+                    "Google Sign-In failed: $raw\n\nFix (One-time setup):\n1. Add this APK SHA-1 in Firebase Console:\n$sha\n2. Enable Google Sign-In in Firebase Auth.\n3. In Google Cloud Console → OAuth Consent Screen, click 'Publish App' (leave Testing mode) so ANY Gmail ID can sign in."
                 )
             } else {
-                // On real devices, Play Services sometimes emits a cancellation after picking an account
-                // when SHA-1 mismatches or OAuth consent screen rejects the account without extra detail.
                 val sha = getSigningSha1(context)
                 val hint = if (sha != null) "\nAPK SHA-1: $sha" else ""
-                onAuthError("Sign-in did not complete ($raw). If you picked an account and returned here, verify this APK SHA-1 is added in Firebase Console & Google Sign-In is enabled.$hint")
+                onAuthError("Sign-in did not complete ($raw). Verify this APK SHA-1 is added in Firebase Console & OAuth Consent Screen is Published (In Production).$hint")
                 onAuthCancelled()
             }
         } catch (e: CancellationException) {
@@ -246,10 +246,12 @@ fun AuthScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val apkSha1 = remember(context) { getSigningSha1(context) }
 
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingSilent by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var shaCopied by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -270,143 +272,190 @@ fun AuthScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(Indigo950, Indigo900, Slate50)))
             .safeDrawingPadding()
-            .padding(20.dp),
-        contentAlignment = Alignment.Center
     ) {
-        ErpCard(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-            contentPadding = 24.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ErpCard(
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                contentPadding = 22.dp
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(listOf(Indigo700, Teal600))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.School,
-                        contentDescription = "School Management",
-                        tint = PureWhite,
-                        modifier = Modifier.size(38.dp)
-                    )
-                }
-
-                StatusBadge("REAL TIME BACKUP", EduTheme.colors.tealBg, EduTheme.colors.tealFg)
-
-                Text(
-                    text = "School Management",
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Sign in with Google to save and sync your schools, students, attendance, ₹ fee ledger, payroll, and live GPS with real time backup.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = EduTheme.colors.mutedText,
-                    textAlign = TextAlign.Center
-                )
-
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(EduTheme.colors.indigoBg)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    FeatureRow("Multi-School SaaS & 14 ERP Modules")
-                    FeatureRow("Real time backup (Cloud Sync)")
-                    FeatureRow("CBSE, NCERT & Other Boards • INR ₹ & Live GPS")
-                }
-
-                errorMessage?.let { err ->
-                    Surface(
-                        color = EduTheme.colors.dangerBg,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Brush.linearGradient(listOf(Indigo700, Teal600))),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Icon(
+                            imageVector = Icons.Rounded.School,
+                            contentDescription = "School Management",
+                            tint = PureWhite,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+
+                    StatusBadge("SCHOOL OWNER • REAL TIME BACKUP", EduTheme.colors.tealBg, EduTheme.colors.tealFg)
+
+                    Text(
+                        text = "School Management",
+                        style = MaterialTheme.typography.headlineMedium,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Sign in with any Google account to become the School Owner, create staff roles, and manage students, ₹ fees, exams & live GPS.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = EduTheme.colors.mutedText,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(EduTheme.colors.indigoBg)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FeatureRow("Sign in with any Gmail → Instant School Owner")
+                        FeatureRow("Create Staff & assign role-based duties")
+                        FeatureRow("CBSE, NCERT & Other Boards • Real time backup")
+                    }
+
+                    errorMessage?.let { err ->
+                        Surface(
+                            color = EduTheme.colors.dangerBg,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.ErrorOutline, contentDescription = "Error", tint = EduTheme.colors.dangerFg, modifier = Modifier.size(18.dp))
-                            Text(err, style = MaterialTheme.typography.bodySmall, color = EduTheme.colors.dangerFg)
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ErrorOutline,
+                                        contentDescription = "Error",
+                                        tint = EduTheme.colors.dangerFg,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        err,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = EduTheme.colors.dangerFg
+                                    )
+                                }
+                                if (apkSha1 != null) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("APK SHA-1", apkSha1))
+                                            shaCopied = true
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("copy_sha1_button"),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, EduTheme.colors.dangerFg)
+                                    ) {
+                                        Icon(
+                                            if (shaCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                            contentDescription = "Copy SHA-1",
+                                            tint = EduTheme.colors.dangerFg,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            if (shaCopied) "SHA-1 Copied!" else "Copy APK SHA-1",
+                                            color = EduTheme.colors.dangerFg
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                }
 
-                Button(
-                    onClick = {
-                        errorMessage = null
-                        isLoading = true
-                        onGoogleSignInClicked(
-                            context = context,
-                            credentialManager = credentialManager,
-                            onAuthSuccess = {
-                                isLoading = false
-                                onAuthSuccess()
-                            },
-                            onAuthError = { msg ->
-                                isLoading = false
-                                errorMessage = msg
-                            },
-                            scope = scope,
-                            onAuthCancelled = { isLoading = false }
+                    Button(
+                        onClick = {
+                            errorMessage = null
+                            shaCopied = false
+                            isLoading = true
+                            onGoogleSignInClicked(
+                                context = context,
+                                credentialManager = credentialManager,
+                                onAuthSuccess = {
+                                    isLoading = false
+                                    onAuthSuccess()
+                                },
+                                onAuthError = { msg ->
+                                    isLoading = false
+                                    errorMessage = msg
+                                },
+                                scope = scope,
+                                onAuthCancelled = { isLoading = false }
+                            )
+                        },
+                        enabled = !isLoading && !isCheckingSilent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("google_sign_in_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Indigo700,
+                            contentColor = PureWhite
                         )
-                    },
-                    enabled = !isLoading && !isCheckingSilent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Indigo700,
-                        contentColor = PureWhite
-                    )
-                ) {
-                    if (isLoading || isCheckingSilent) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = PureWhite,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(if (isCheckingSilent) "Checking account…" else "Signing in…")
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(PureWhite),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("G", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = Indigo700)
+                    ) {
+                        if (isLoading || isCheckingSilent) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = PureWhite,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(if (isCheckingSilent) "Checking account…" else "Signing in…")
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(PureWhite),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("G", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = Indigo700)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text("Sign in with Google", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Text("Sign in with Google", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     }
-                }
 
-                TextButton(
-                    onClick = { showPrivacyPolicy = true },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("auth_privacy_policy_btn")
-                ) {
-                    Icon(
-                        Icons.Rounded.PrivacyTip,
-                        contentDescription = "Privacy Policy",
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Privacy Policy & Data Safety", style = MaterialTheme.typography.labelMedium)
+                    TextButton(
+                        onClick = { showPrivacyPolicy = true },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("auth_privacy_policy_btn")
+                    ) {
+                        Icon(
+                            Icons.Rounded.PrivacyTip,
+                            contentDescription = "Privacy Policy",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Privacy Policy & Data Safety", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }

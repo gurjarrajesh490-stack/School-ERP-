@@ -54,6 +54,7 @@ class FirestoreErpSync(context: Context) {
                     "displayName" to user?.displayName,
                     "activeSchoolName" to activeSchoolName.take(200),
                     "academicYear" to academicYear.take(40),
+                    "role" to "School Owner",
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
             } else {
@@ -63,6 +64,7 @@ class FirestoreErpSync(context: Context) {
                     "displayName" to user?.displayName,
                     "activeSchoolName" to activeSchoolName.take(200),
                     "academicYear" to academicYear.take(40),
+                    "role" to "School Owner",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
@@ -235,7 +237,7 @@ class FirestoreErpSync(context: Context) {
             }
             staff.forEach { m ->
                 upsertRecord("staff", "staff_${m.id}", "staff", m.name, "${m.empCode} • ${m.role} • ${m.department}", m.payrollStatus, m.salaryInr,
-                    mapOf("empCode" to m.empCode, "role" to m.role, "department" to m.department, "leaveBalance" to m.leaveBalance, "leaveStatus" to m.leaveStatus)
+                    mapOf("empCode" to m.empCode, "role" to m.role, "department" to m.department, "email" to m.email, "phone" to m.phone, "assignedModules" to m.assignedModulesCsv, "leaveBalance" to m.leaveBalance, "leaveStatus" to m.leaveStatus)
                 ).getOrThrow()
                 count++
             }

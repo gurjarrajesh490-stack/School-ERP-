@@ -132,6 +132,8 @@ data class StaffMemberEntity(
     val leaveStatus: String,
     val payrollStatus: String,
     val phone: String,
+    val email: String = "",
+    val assignedModulesCsv: String = "",
 )
 
 @Entity(tableName = "library_books")
@@ -228,7 +230,7 @@ data class ErpSettingsEntity(
     val languageCode: String = "en",
     val isRtl: Boolean = false,
     val darkMode: Boolean = false,
-    val rbacRole: String = "School Principal",
+    val rbacRole: String = "School Owner",
     val aesEncryptionEnabled: Boolean = true,
     val autoCloudBackup: Boolean = true,
     val lastBackupLabel: String = "Today, 03:30 AM",

@@ -216,13 +216,15 @@ private fun EduSphereRootApp(
                                 EcosystemRole.SCHOOL_PORTAL -> when (activeModule) {
                                     ErpModule.DASHBOARD -> DashboardScreen(
                                         snapshot = snapshot,
+                                        userEmail = userEmail,
                                         cloudSyncState = cloudSyncState,
                                         updateState = updateState,
                                         onSyncCloudNow = { vm.syncToCloudNow(silent = false) },
                                         onNavigateModule = vm::selectModule,
                                         onOpenAi = { vm.setAiDrawerOpen(true) },
                                         onQuickAddStudent = { showQuickAddStudent = true },
-                                        onSyncBiometric = vm::syncBiometricDevices
+                                        onSyncBiometric = vm::syncBiometricDevices,
+                                        onSwitchToOwner = { vm.setRbacRole("School Owner") }
                                     )
                                     ErpModule.STUDENTS -> StudentsScreen(
                                         students = snapshot.students,
@@ -258,7 +260,11 @@ private fun EduSphereRootApp(
                                         onAdjustStock = vm::adjustStock
                                     )
                                     ErpModule.HR_PAYROLL -> HrPayrollScreen(
+                                        schoolName = snapshot.activeSchool?.name ?: "School Management",
+                                        activeRbacRole = snapshot.settings.rbacRole,
                                         staff = snapshot.staff,
+                                        onAddStaff = vm::addStaff,
+                                        onSwitchRoleView = vm::setRbacRole,
                                         onApproveLeave = vm::approveLeave,
                                         onPaySalary = vm::markSalaryPaid,
                                         onRunAllPayroll = vm::runAllPayroll
@@ -312,12 +318,17 @@ private fun EduSphereRootApp(
                     }
                 }
 
+                val allowedModules = remember(snapshot.settings.rbacRole) {
+                    com.example.data.allowedModulesForRole(snapshot.settings.rbacRole)
+                }
                 if (isWideScreen && activeRole == EcosystemRole.SCHOOL_PORTAL) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         SidebarDrawerContent(
                             activeModule = activeModule,
-                            schoolName = snapshot.activeSchool?.name ?: "EduSphere Campus",
+                            schoolName = snapshot.activeSchool?.name ?: "School Management",
                             academicYear = snapshot.settings.academicYear,
+                            activeRoleLabel = snapshot.settings.rbacRole,
+                            allowedModules = allowedModules,
                             collapsed = sidebarCollapsed,
                             onSelectModule = vm::selectModule,
                             onOpenAi = { vm.setAiDrawerOpen(true) },
@@ -334,8 +345,10 @@ private fun EduSphereRootApp(
                         drawerContent = {
                             SidebarDrawerContent(
                                 activeModule = activeModule,
-                                schoolName = snapshot.activeSchool?.name ?: "EduSphere Campus",
+                                schoolName = snapshot.activeSchool?.name ?: "School Management",
                                 academicYear = snapshot.settings.academicYear,
+                                activeRoleLabel = snapshot.settings.rbacRole,
+                                allowedModules = allowedModules,
                                 collapsed = false,
                                 onSelectModule = { mod ->
                                     vm.selectModule(mod)

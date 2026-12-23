@@ -37,6 +37,7 @@ import com.example.viewmodel.ErpUiSnapshot
 @Composable
 fun DashboardScreen(
     snapshot: ErpUiSnapshot,
+    userEmail: String?,
     cloudSyncState: CloudSyncState,
     updateState: UpdateCheckState,
     onSyncCloudNow: () -> Unit,
@@ -44,6 +45,7 @@ fun DashboardScreen(
     onOpenAi: () -> Unit,
     onQuickAddStudent: () -> Unit,
     onSyncBiometric: () -> Unit,
+    onSwitchToOwner: () -> Unit,
 ) {
     val context = LocalContext.current
     val activeSchool = snapshot.activeSchool
@@ -122,7 +124,16 @@ fun DashboardScreen(
                         }
                     }
                     Text(
-                        text = "Manage attendance, ₹ fees, exams, reports & live GPS in one place.",
+                        text = if (com.example.data.isOwnerRole(snapshot.settings.rbacRole)) {
+                            "School Owner • ${userEmail ?: "Google Account"}"
+                        } else {
+                            "Viewing as ${snapshot.settings.rbacRole} • ${userEmail ?: "Owner Account"}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Teal400
+                    )
+                    Text(
+                        text = "Manage attendance, ₹ fees, staff roles, exams & live GPS in one place.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Indigo100
                     )
@@ -140,7 +151,21 @@ fun DashboardScreen(
                         ) {
                             Icon(Icons.Rounded.PersonAdd, contentDescription = "Add Student", modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add Student", style = MaterialTheme.typography.labelLarge)
+                            Text("Student", style = MaterialTheme.typography.labelLarge)
+                        }
+                        FilledTonalButton(
+                            onClick = { onNavigateModule(ErpModule.HR_PAYROLL) },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = Teal400.copy(alpha = 0.25f),
+                                contentColor = PureWhite
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("hero_add_staff_btn")
+                        ) {
+                            Icon(Icons.Rounded.Groups, contentDescription = "Staff", modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Staff", style = MaterialTheme.typography.labelLarge)
                         }
                         OutlinedButton(
                             onClick = onOpenAi,
@@ -151,8 +176,19 @@ fun DashboardScreen(
                                 .testTag("hero_ai_btn")
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = "Ask AI", modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("AI", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    if (!com.example.data.isOwnerRole(snapshot.settings.rbacRole)) {
+                        TextButton(
+                            onClick = onSwitchToOwner,
+                            colors = ButtonDefaults.textButtonColors(contentColor = Teal400),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = "Back to Owner", modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Ask AI", style = MaterialTheme.typography.labelLarge)
+                            Text("Switch back to School Owner (Full Access)")
                         }
                     }
                 }

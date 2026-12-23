@@ -110,6 +110,7 @@ val SUPPORTED_LANGUAGES = listOf(
 )
 
 val RBAC_ROLES = listOf(
+    "School Owner",
     "Super Admin (Full SaaS)",
     "School Principal",
     "Accountant / Fee Clerk",
@@ -117,4 +118,43 @@ val RBAC_ROLES = listOf(
     "Transport Manager",
     "Librarian",
     "Hostel Warden",
+    "Receptionist / Clerk",
 )
+
+val STAFF_ASSIGNABLE_ROLES = RBAC_ROLES.filter { it != "School Owner" && it != "Super Admin (Full SaaS)" }
+
+fun isOwnerRole(role: String): Boolean =
+    role == "School Owner" || role == "Super Admin (Full SaaS)"
+
+fun allowedModulesForRole(role: String): Set<ErpModule> = when (role) {
+    "School Owner", "Super Admin (Full SaaS)" -> ErpModule.entries.toSet()
+    "School Principal" -> ErpModule.entries.toSet()
+    "Accountant / Fee Clerk" -> setOf(
+        ErpModule.DASHBOARD, ErpModule.STUDENTS, ErpModule.FEES,
+        ErpModule.HR_PAYROLL, ErpModule.REPORTS, ErpModule.SETTINGS
+    )
+    "Class Teacher" -> setOf(
+        ErpModule.DASHBOARD, ErpModule.STUDENTS, ErpModule.ACADEMICS,
+        ErpModule.ATTENDANCE, ErpModule.COMMUNICATION, ErpModule.LMS, ErpModule.SETTINGS
+    )
+    "Transport Manager" -> setOf(
+        ErpModule.DASHBOARD, ErpModule.TRANSPORT, ErpModule.COMMUNICATION, ErpModule.SETTINGS
+    )
+    "Librarian" -> setOf(
+        ErpModule.DASHBOARD, ErpModule.LIBRARY, ErpModule.STUDENTS, ErpModule.SETTINGS
+    )
+    "Hostel Warden" -> setOf(
+        ErpModule.DASHBOARD, ErpModule.HOSTEL, ErpModule.ATTENDANCE,
+        ErpModule.COMMUNICATION, ErpModule.SETTINGS
+    )
+    "Receptionist / Clerk" -> setOf(
+        ErpModule.DASHBOARD, ErpModule.STUDENTS, ErpModule.ATTENDANCE,
+        ErpModule.COMMUNICATION, ErpModule.INVENTORY, ErpModule.SETTINGS
+    )
+    else -> ErpModule.entries.toSet()
+}
+
+fun defaultModulesCsvForRole(role: String): String =
+    allowedModulesForRole(role)
+        .filter { it != ErpModule.SETTINGS }
+        .joinToString(",") { it.label }

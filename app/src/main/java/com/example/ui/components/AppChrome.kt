@@ -234,6 +234,8 @@ fun SidebarDrawerContent(
     activeModule: ErpModule,
     schoolName: String,
     academicYear: String,
+    activeRoleLabel: String = "School Owner",
+    allowedModules: Set<ErpModule> = ErpModule.entries.toSet(),
     collapsed: Boolean = false,
     onSelectModule: (ErpModule) -> Unit,
     onOpenAi: () -> Unit,
@@ -303,13 +305,22 @@ fun SidebarDrawerContent(
                     .background(Color(0x22FFFFFF))
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = schoolName,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color(0xFFE0E7FF),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column {
+                    Text(
+                        text = schoolName,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color(0xFFE0E7FF),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Role: $activeRoleLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Teal400,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         } else if (onToggleCollapse != null) {
             IconButton(
@@ -328,7 +339,7 @@ fun SidebarDrawerContent(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            ErpModule.entries.forEach { module ->
+            ErpModule.entries.filter { it in allowedModules }.forEach { module ->
                 val selected = module == activeModule
                 Row(
                     modifier = Modifier

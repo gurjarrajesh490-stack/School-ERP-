@@ -52,14 +52,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           if [ ! -f debug.keystore ]; then
-            if [ -s debug.keystore.base64 ]; then
+            if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+              printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > debug.keystore
+              echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 GitHub secret."
+            elif [ -s debug.keystore.base64 ]; then
               tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
-              echo "Restored debug.keystore from debug.keystore.base64."
+              echo "Restored debug.keystore from debug.keystore.base64 file."
             else
-              echo "::warning::debug.keystore.base64 not found! Generated keystore SHA-1 will NOT match Firebase Console and Google Sign-In will fail."
+              echo "::warning::No DEBUG_KEYSTORE_BASE64 secret or debug.keystore.base64 file found! Generated keystore SHA-1 will differ from Firebase Console and future in-place updates may fail."
               keytool -genkeypair -v \
                 -keystore debug.keystore \
                 -storepass android \

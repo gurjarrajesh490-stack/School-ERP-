@@ -27,7 +27,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ActivityEventEntity::class,
         ErpSettingsEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class EduSphereDatabase : RoomDatabase() {
@@ -47,13 +47,20 @@ abstract class EduSphereDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE staff_members ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE staff_members ADD COLUMN assignedModulesCsv TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): EduSphereDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     EduSphereDatabase::class.java,
                     "edusphere_erp.db"
-                ).addMigrations(MIGRATION_1_2)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build().also { INSTANCE = it }
             }
     }

@@ -337,6 +337,47 @@ class ErpViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---- HR & Payroll ----
+    fun addStaff(
+        name: String,
+        role: String,
+        department: String,
+        email: String,
+        phone: String,
+        salaryInr: Int,
+        assignedModulesCsv: String
+    ) = viewModelScope.launch {
+        val nextNum = uiData.value.staff.size + 101
+        val empCode = "EMP-$nextNum"
+        val duties = assignedModulesCsv.ifBlank { defaultModulesCsvForRole(role) }
+        repository.addStaff(
+            StaffMemberEntity(
+                empCode = empCode,
+                name = name.trim(),
+                role = role,
+                department = department.trim().ifBlank { "Academics" },
+                salaryInr = salaryInr.coerceAtLeast(0),
+                leaveBalance = 12,
+                leaveStatus = "None",
+                payrollStatus = "Pending",
+                phone = phone.trim(),
+                email = email.trim(),
+                assignedModulesCsv = duties
+            )
+        )
+        showToast("Created staff $name ($role)")
+        syncToCloudNow(silent = true)
+    }
+
+    fun setRbacRole(role: String) = viewModelScope.launch {
+        val current = uiData.value.settings
+        repository.saveSettings(current.copy(rbacRole = role))
+        val allowed = allowedModulesForRole(role)
+        if (_activeModule.value !in allowed) {
+            _activeModule.value = ErpModule.DASHBOARD
+        }
+        showToast(if (isOwnerRole(role)) "Switched to School Owner (Full Access)" else "Viewing as $role")
+    }
+
     fun approveLeave(member: StaffMemberEntity) = viewModelScope.launch {
         repository.updateStaff(member.copy(leaveStatus = "Approved"), "Leave approved")
         showToast("Approved leave for ${member.name}")
