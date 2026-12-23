@@ -64,18 +64,13 @@ jobs:
               tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
               echo "Restored debug.keystore from debug.keystore.base64 file."
             else
-              echo "::warning::No DEBUG_KEYSTORE_BASE64 secret or debug.keystore.base64 file found! Generated keystore SHA-1 will differ from Firebase Console and future in-place updates may fail."
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+              echo "::error::Missing DEBUG_KEYSTORE_BASE64! Without a fixed keystore, every build gets a NEW random SHA-1, breaking Google Sign-In and in-place updates. Go to GitHub Repo -> Settings -> Secrets and variables -> Actions -> New repository secret -> Name: DEBUG_KEYSTORE_BASE64, Value: paste full contents of debug.keystore.base64 from AI Studio."
+              exit 1
             fi
           fi
+          SHA1_LINE="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep 'SHA1:' | head -n 1 | xargs || true)"
+          echo "SIGNING_SHA1=${SHA1_LINE}" >> "$GITHUB_ENV"
+          echo "Using fixed keystore: ${SHA1_LINE}"
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
       - name: Prepare google-services.json (from GitHub Secret or repo)
@@ -177,6 +172,8 @@ jobs:
           TAG="latest"
           {
             echo "School Management **v${APP_VERSION_NAME}** (versionCode \`${APP_VERSION_CODE}\`) from commit ${GITHUB_SHA::7}."
+            echo ""
+            echo "Signing Key: \`${SIGNING_SHA1:-unknown}\`"
             echo ""
             echo "### Downloads (In-place update — no need to uninstall old app)"
             echo "- **Android APK:** \`SchoolManagement-debug.apk\` (install over previous version)"
